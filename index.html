@@ -438,18 +438,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:#070a10;font-family:
 "use strict";
 
 /* =========================================================
-   SUPABASE CONFIGURATION (Replace with your own!)
+   SUPABASE CONFIGURATION
    ========================================================= */
-const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-const SUPABASE_KEY = 'YOUR_ANON_PUBLIC_KEY';
+const SUPABASE_URL = 'https://bpdafyjazyfgsqgpaerm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_qvjLmpR-nlJsnnlSac3ahQ_QO3Qoeet';
 
 // Cek apakah user sudah mengisi URL Supabase
 const isSupabaseConfigured = SUPABASE_URL.indexOf('YOUR_PROJECT_ID') === -1 && SUPABASE_URL.startsWith('http');
 
-let supabase = null;
+// Nama "sb" dipakai karena SDK sudah membuat variabel global "supabase"
+let sb = null;
 if (window.supabase && isSupabaseConfigured) {
   try {
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   } catch(e) {
     console.warn("Supabase initialization failed:", e);
   }
@@ -494,11 +495,11 @@ function persistSave(){
   try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){}
   
   // Sync to Supabase
-  if (supabase && currentUser) {
+  if (sb && currentUser) {
     clearTimeout(saveTimeout);
     saveTimeout = setTimeout(async () => {
       try {
-        await supabase.from('profiles').upsert({
+        await sb.from('profiles').upsert({
           id: currentUser.id,
           data: save
         });
@@ -525,14 +526,14 @@ function showError(msg) {
 }
 
 document.getElementById('loginBtn').addEventListener('click', async () => {
-  if (!isSupabaseConfigured) return showError("Setup Supabase terlebih dahulu di dalam kode untuk menggunakan fitur Login.");
+  if (!sb) return showError("Supabase tidak tersedia. Cek koneksi internet lalu muat ulang halaman.");
   const email = document.getElementById('loginEmail').value;
   const pass = document.getElementById('loginPass').value;
   if (!email || !pass) return showError("Email dan password wajib diisi!");
   
   loginErrorEl.style.display = 'none';
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
     if (error) throw error;
     currentUser = data.user;
     await fetchProfile();
@@ -542,7 +543,7 @@ document.getElementById('loginBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('registerBtn').addEventListener('click', async () => {
-  if (!isSupabaseConfigured) return showError("Setup Supabase terlebih dahulu di dalam kode untuk menggunakan fitur Daftar.");
+  if (!sb) return showError("Supabase tidak tersedia. Cek koneksi internet lalu muat ulang halaman.");
   const email = document.getElementById('loginEmail').value;
   const pass = document.getElementById('loginPass').value;
   if (!email || !pass) return showError("Email dan password wajib diisi!");
@@ -550,12 +551,12 @@ document.getElementById('registerBtn').addEventListener('click', async () => {
 
   loginErrorEl.style.display = 'none';
   try {
-    const { data, error } = await supabase.auth.signUp({ email, password: pass });
+    const { data, error } = await sb.auth.signUp({ email, password: pass });
     if (error) throw error;
     currentUser = data.user;
     
     if (data.user) {
-      await supabase.from('profiles').upsert({ id: data.user.id, data: DEFAULT_SAVE });
+      await sb.from('profiles').upsert({ id: data.user.id, data: DEFAULT_SAVE });
       save = clone(DEFAULT_SAVE);
     }
     loginScreenEl.classList.add('hidden');
@@ -573,7 +574,7 @@ document.getElementById('skipLogin').addEventListener('click', () => {
 
 async function fetchProfile() {
   try {
-    const { data, error } = await supabase.from('profiles').select('data').eq('id', currentUser.id).single();
+    const { data, error } = await sb.from('profiles').select('data').eq('id', currentUser.id).single();
     if (data && data.data) {
       save = { ...clone(DEFAULT_SAVE), ...data.data };
       if (!save.inventory) save.inventory = { hpPotion: 3, mpPotion: 3 };
@@ -592,7 +593,7 @@ async function fetchProfile() {
 // Cek Sesi Login dengan Aman
 async function checkAuth() {
   // JIKA SUPABASE BELUM DIKONFIGURASI: Langsung masuk Offline tanpa nunggu
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured || !sb) {
     console.log("Supabase tidak dikonfigurasi. Memasuki mode offline.");
     loginScreenEl.classList.add('hidden');
     startGame();
@@ -602,7 +603,7 @@ async function checkAuth() {
   try {
     // Beri batas waktu (timeout) 3 detik agar tidak hang jika internet lambat
     const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
-    const sessionPromise = supabase.auth.getSession();
+    const sessionPromise = sb.auth.getSession();
     
     const { data } = await Promise.race([sessionPromise, timeout]);
     
